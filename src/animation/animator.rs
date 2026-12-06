@@ -26,7 +26,13 @@ impl Animator {
         self.animations.insert(name.to_string(), keyframes);
     }
 
-    pub fn apply(&mut self, transform: &mut Transform, anim_name: &str, delta_time: f32) -> bool {
+    pub fn advance(&mut self, delta_time: f32) {
+        if self.is_playing {
+            self.current_time += delta_time * self.speed;
+        }
+    }
+
+    pub fn apply(&self, transform: &mut Transform, anim_name: &str) -> bool {
         if !self.is_playing {
             return false;
         }
@@ -40,22 +46,18 @@ impl Animator {
             return false;
         }
 
-        self.current_time += delta_time * self.speed;
-
         let duration = frames.last().unwrap().time;
         if duration <= 0.0 {
             return false;
         }
 
-        if self.current_time > duration {
-            if self.loop_enabled {
-                self.current_time -= duration;
-            } else {
-                self.current_time = duration;
-            }
-        }
+        let current_time = if self.loop_enabled {
+            self.current_time.rem_euclid(duration)
+        } else {
+            self.current_time.min(duration)
+        };
 
-        if self.current_time < frames[0].time {
+        if current_time < frames[0].time {
             transform.set_position(frames[0].position.x, frames[0].position.y, frames[0].position.z);
             return true;
         }
@@ -63,9 +65,9 @@ impl Animator {
         for i in 0..frames.len() - 1 {
             let cur = &frames[i];
             let nxt = &frames[i + 1];
-            if self.current_time >= cur.time && self.current_time < nxt.time {
+            if current_time >= cur.time && current_time < nxt.time {
                 let t = if nxt.time - cur.time > 0.0 {
-                    (self.current_time - cur.time) / (nxt.time - cur.time)
+                    (current_time - cur.time) / (nxt.time - cur.time)
                 } else {
                     0.0
                 };
@@ -86,11 +88,11 @@ impl Animator {
             return None;
         }
 
-        let ct = self.current_time;
         let duration = frames.last().unwrap().time;
         if duration <= 0.0 {
             return Some(frames[0].color);
         }
+        let ct = if self.loop_enabled { self.current_time.rem_euclid(duration) } else { self.current_time.min(duration) };
 
         if frames.len() == 1 {
             return Some(frames[0].color);
@@ -120,5 +122,29 @@ impl Animator {
 impl Default for Animator {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{math::Vec3, types::Color};
+
+    #[test]
+    fn multiple_objects_share_one_frame_time() {
+        let mut animator = Animator::new();
+        let frames = vec![
+            Keyframe::new(0.0, Vec3::zero(), Color::white()),
+            Keyframe::new(1.0, Vec3::new(1.0, 0.0, 0.0), Color::white()),
+        ];
+        animator.add_animation("a", frames.clone());
+        animator.add_animation("b", frames);
+        animator.advance(0.25);
+        let mut a = Transform::default();
+        let mut b = Transform::default();
+        animator.apply(&mut a, "a");
+        animator.apply(&mut b, "b");
+        assert_eq!(a.position, b.position);
+        assert!((a.position.0 - 0.25).abs() < 1e-6);
     }
 }

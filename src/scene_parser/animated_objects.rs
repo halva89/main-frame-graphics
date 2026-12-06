@@ -5,6 +5,16 @@ use crate::types::Color;
 use crate::math::Vec3;
 use super::parse_color;
 use crate::scene_parser::mesh_loader::load_obj;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static ANIM_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn is_next_object(line: &str) -> bool {
+    matches!(line.split_whitespace().next(), Some(
+        "animate" | "triangle" | "square" | "circle" | "cube" | "sphere" | "mesh" |
+        "position" | "rotation" | "scale" | "physics" | "temp" | "window" | "title"
+    ))
+}
 
 pub fn parse_animated(lines: &[&str], i: &mut usize, temp: f32) -> Option<SceneObject> {
     let line = lines[*i].trim();
@@ -36,32 +46,51 @@ pub fn parse_animated(lines: &[&str], i: &mut usize, temp: f32) -> Option<SceneO
             *i += 1;
             break;
         }
+        if is_next_object(inner) {
+            break;
+        }
 
         if inner.starts_with("keyframe") {
             let kf_parts: Vec<&str> = inner.split_whitespace().collect();
             if kf_parts.len() >= 2 {
                 let time = kf_parts[1].parse::<f32>().unwrap_or(0.0);
 
-                let pos_line = lines[*i + 1].trim();
-                let pos_parts: Vec<&str> = pos_line.split_whitespace().collect();
-                let pos = if pos_parts.len() >= 2 {
-                    let x = pos_parts[0].parse().unwrap_or(0.0);
-                    let y = pos_parts[1].parse().unwrap_or(0.0);
-                    let z = if pos_parts.len() >= 3 {
-                        pos_parts[2].parse().unwrap_or(0.0)
-                    } else {
-                        0.0
-                    };
-                    Vec3::new(x, y, z)
-                } else {
-                    Vec3::zero()
-                };
-
-                let color_line = lines[*i + 2].trim();
-                let color = parse_color(color_line);
-
+                let mut pos = Vec3::zero();
+                let mut color = Color::white();
+                let mut position_seen = false;
+                *i += 1;
+                while *i < lines.len() {
+                    let value = lines[*i].trim();
+                    if value == "}" || value.starts_with("keyframe ") ||
+                        (is_next_object(value) && !(value.starts_with("position ") && !position_seen)) {
+                        break;
+                    }
+                    let parts: Vec<&str> = value.split_whitespace().collect();
+                    if let Some(first) = parts.first() {
+                        match *first {
+                            "pos" | "position" if parts.len() >= 3 => {
+                                pos = Vec3::new(parts[1].parse().unwrap_or(0.0), parts[2].parse().unwrap_or(0.0), parts.get(3).and_then(|v| v.parse().ok()).unwrap_or(0.0));
+                                position_seen = true;
+                            }
+                            "color" if parts.len() >= 4 => color = Color::new(
+                                parts[1].parse().unwrap_or(1.0),
+                                parts[2].parse().unwrap_or(1.0),
+                                parts[3].parse().unwrap_or(1.0),
+                            ),
+                            _ if parts.len() >= 2 && first.parse::<f32>().is_ok() => {
+                                if !position_seen {
+                                    pos = Vec3::new(parts[0].parse().unwrap_or(0.0), parts[1].parse().unwrap_or(0.0), parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0.0));
+                                    position_seen = true;
+                                } else if parts.len() >= 3 {
+                                    color = parse_color(value);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    *i += 1;
+                }
                 keyframes.push(Keyframe::new(time, pos, color));
-                *i += 3;
             } else {
                 *i += 1;
             }
@@ -75,7 +104,7 @@ pub fn parse_animated(lines: &[&str], i: &mut usize, temp: f32) -> Option<SceneO
     }
 
     let mut mesh = AnimatedMesh::new();
-    mesh.name = format!("anim_{}", shape_type);
+    mesh.name = format!("anim_{}_{}", shape_type, ANIM_COUNTER.fetch_add(1, Ordering::Relaxed));
     mesh.keyframes = keyframes;
     mesh.duration = mesh.keyframes.last().unwrap().time;
 
@@ -263,5 +292,13 @@ mod tests {
         let SceneObject::Animated(anim, _) = obj else { panic!() };
         // Default fallback is a 2D triangle: 3 vertices x 3 coords
         assert_eq!(anim.vertices.len(), 9, "unknown shape falls back to 2D triangle");
+    }
+
+    #[test]
+    fn test_stops_before_next_static_object() {
+        let lines = ["animate cube", "keyframe 0", "pos 0 0 0", "color 1 1 1", "cube", "1", "1 0 0"];
+        let mut i = 0;
+        assert!(parse_animated(&lines, &mut i, 0.0).is_some());
+        assert_eq!(i, 4);
     }
 }

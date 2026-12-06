@@ -249,7 +249,7 @@ if line.starts_with("decorated") {
             continue;
         }
 
-        if line == "triangle" || line == "square" || line == "circle" || line == "cube" || line == "sphere" || line == "mesh" || line.starts_with("position") || line.starts_with("animate") {
+        if line == "triangle" || line == "square" || line == "circle" || line == "cube" || line == "sphere" || line == "mesh" || line.starts_with("mesh ") || line.starts_with("position") || line.starts_with("rotation") || line.starts_with("scale") || line.starts_with("physics") || line.starts_with("temp") || line.starts_with("animate") {
             println!("[SettingsParser] Found shape, stopping settings parse");
             break;
         }

@@ -135,12 +135,16 @@ pub fn load_scene(path: &str) -> (SceneSettings, Vec<SceneObject>) {
         let shape = line;
 
         if shape == "cube" {
-            if i + 2 >= lines.len() { i += 1; continue; }
+            if i + 1 >= lines.len() { i += 1; continue; }
             let size = lines[i + 1].split_whitespace().next().unwrap_or("1.0").parse().unwrap_or(1.0);
-            let color = parse_color(lines[i + 2]);
             let mut mesh = Mesh::cube(size);
-            mesh.color = color;
-            i += 3;
+            i += 2;
+            if let Some(color_line) = lines.get(i) {
+                if is_color_line(color_line) {
+                    mesh.color = parse_color(color_line);
+                    i += 1;
+                }
+            }
 
             // Optional texture lines follow the cube
             if i < lines.len() {
@@ -155,13 +159,17 @@ pub fn load_scene(path: &str) -> (SceneSettings, Vec<SceneObject>) {
         }
 
         if shape == "sphere" {
-            if i + 3 >= lines.len() { i += 1; continue; }
+            if i + 2 >= lines.len() { i += 1; continue; }
             let radius = lines[i + 1].split_whitespace().next().unwrap_or("0.5").parse().unwrap_or(0.5);
             let segments = lines[i + 2].split_whitespace().next().unwrap_or("16").parse().unwrap_or(16);
-            let color = parse_color(lines[i + 3]);
             let mut mesh = Mesh::sphere(radius, segments);
-            mesh.color = color;
-            i += 4;
+            i += 3;
+            if let Some(color_line) = lines.get(i) {
+                if is_color_line(color_line) {
+                    mesh.color = parse_color(color_line);
+                    i += 1;
+                }
+            }
 
             if i < lines.len() {
                 let tline = lines[i].trim();
@@ -171,6 +179,29 @@ pub fn load_scene(path: &str) -> (SceneSettings, Vec<SceneObject>) {
                 }
             }
             objects.push(SceneObject::Static(mesh, pos, rot, scale, phys, temp));
+            continue;
+        }
+
+        if shape == "mesh" || shape.starts_with("mesh ") {
+            let inline_path = shape.strip_prefix("mesh").unwrap_or("").trim().trim_matches('"');
+            let path = if inline_path.is_empty() {
+                i += 1;
+                lines.get(i).map(|s| s.trim().trim_matches('"')).unwrap_or("")
+            } else {
+                inline_path
+            };
+            if let Some(loaded) = load_obj(path) {
+                let mut mesh = loaded.mesh;
+                if let Some(next) = lines.get(i + 1) {
+                    let values: Vec<&str> = next.split_whitespace().collect();
+                    if values.len() == 3 && values.iter().all(|v| v.parse::<f32>().is_ok()) {
+                        mesh.color = parse_color(next);
+                        i += 1;
+                    }
+                }
+                objects.push(SceneObject::Static(mesh, pos, rot, scale, phys, temp));
+            }
+            i += 1;
             continue;
         }
 
@@ -199,6 +230,11 @@ fn parse_color(line: &str) -> Color {
     }
 }
 
+fn is_color_line(line: &str) -> bool {
+    let values: Vec<&str> = line.split_whitespace().collect();
+    values.len() == 3 && values.iter().all(|value| value.parse::<f32>().is_ok())
+}
+
 fn apply_texture_directive(mesh: &mut Mesh, line: &str) {
     let rest = line.strip_prefix("texture").unwrap_or("").trim();
     let parts: Vec<&str> = rest.split_whitespace().collect();
@@ -212,5 +248,37 @@ fn apply_texture_directive(mesh: &mut Mesh, line: &str) {
             }
         }
         println!("[Parser] Mesh texture: {:?} mode={:?}", mesh.texture, mesh.texture_mode);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn static_obj_and_temperature_survive_settings_parse() {
+        let scene = std::env::temp_dir().join(format!("main_frame_parser_{}.mff", std::process::id()));
+        let obj = format!("{}/assets/cube.obj", env!("CARGO_MANIFEST_DIR"));
+        fs::write(&scene, format!("window 640 480\ntemp 42\nmesh \"{}\"\n0.1 0.2 0.3\n", obj)).unwrap();
+        let (settings, objects) = load_scene(scene.to_str().unwrap());
+        fs::remove_file(scene).unwrap();
+        assert_eq!((settings.width, settings.height), (640, 480));
+        assert_eq!(objects.len(), 1);
+        let SceneObject::Static(mesh, _, _, _, _, temp) = &objects[0] else { panic!("expected static mesh") };
+        assert!(!mesh.indices.is_empty());
+        assert_eq!(*temp, 42.0);
+        assert_eq!(mesh.color, Color::new(0.1, 0.2, 0.3));
+    }
+
+    #[test]
+    fn thermal_demo_keeps_each_temperature() {
+        let scene = format!("{}/assets/thermal.mff", env!("CARGO_MANIFEST_DIR"));
+        let (settings, objects) = load_scene(&scene);
+        assert!(settings.thermal);
+        let temps: Vec<f32> = objects.iter().filter_map(|obj| match obj {
+            SceneObject::Static(_, _, _, _, _, temp) => Some(*temp),
+            _ => None,
+        }).collect();
+        assert_eq!(temps, vec![0.0, -30.0, 0.0, 40.0, 300.0, 800.0, 2000.0, 15.0, 60.0, 1200.0, 3500.0]);
     }
 }

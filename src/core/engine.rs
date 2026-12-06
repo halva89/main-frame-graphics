@@ -5,7 +5,6 @@ use crate::scene_parser::{self, SceneSettings, SceneObject, RenderMode};
 use crate::animation::Animator;
 use crate::math::Vec3;
 use crate::physics::PhysicsWorld;
-use crate::physics::PhysicsProps;
 use rapier3d::prelude::RigidBodyHandle;
 use winit::keyboard::KeyCode;
 use winit::application::ApplicationHandler;
@@ -241,11 +240,12 @@ impl Engine {
 
         let dt = window.time.delta();
         self.check_reload(Duration::from_secs_f32(dt));
+        self.animator.advance(dt);
 
         for object in self.scene.get_objects_mut() {
             if object.is_animated {
                 let an = object.anim_name.clone();
-                self.animator.apply(&mut object.transform, &an, dt);
+                self.animator.apply(&mut object.transform, &an);
                 if let Some(c) = self.animator.get_current_color(&an) {
                     object.color = c;
                 }

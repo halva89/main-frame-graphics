@@ -354,8 +354,8 @@ impl VulkanContext {
         // Аддитивный пайплайн для сияния (тепловизор): глоу-квады как billboard.
         let ui_pipeline = Pipeline::create_ui(&device, rp, pll, samples);
         let additive_handle = Self::create_additive_pipeline(&device, rp, pll, samples);
-        let (glow_img, glow_mem, glow_view, glow_sampler, glow_ds): (Option<vk::Image>, Option<vk::DeviceMemory>, Option<vk::ImageView>, Option<vk::Sampler>, Option<vk::DescriptorSet>) =
-            if thermal {
+        let (glow_img, glow_mem, glow_view, glow_sampler, glow_ds) =
+            {
                 let (gimg, gmem, gview, gsampler) = Self::create_glow_texture(&device, &instance, pd);
                 let gds = unsafe { device.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(dpool).set_layouts(std::slice::from_ref(&dsl))) }.unwrap()[0];
                 let bi = vk::DescriptorBufferInfo::default().buffer(ub).offset(0).range(std::mem::size_of::<Uniforms>() as u64);
@@ -365,8 +365,8 @@ impl VulkanContext {
                 let smi = vk::DescriptorImageInfo::default().image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL).image_view(sm_view).sampler(sm_sampler);
                 let w2 = vk::WriteDescriptorSet::default().dst_set(gds).dst_binding(2).descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER).image_info(std::slice::from_ref(&smi));
                 unsafe { device.update_descriptor_sets(&[w0, w1, w2], &[]); }
-                (Some(gimg), Some(gmem), Some(gview), Some(gsampler), Some(gds))
-            } else { (None, None, None, None, None) };
+                (gimg, gmem, gview, gsampler, gds)
+            };
 
         // Create a 1x1 white texture as default
         let (tex_img, tex_mem, tex_view, tex_sampler, _use_tex) = Self::create_default_texture(&device, &instance, pd);
@@ -480,9 +480,7 @@ impl VulkanContext {
             thermal_mode: thermal,
             additive_pipeline: additive_handle,
             ui_pipeline,
-            glow_tex: if thermal {
-                Some((glow_img.unwrap(), glow_mem.unwrap(), glow_view.unwrap(), glow_sampler.unwrap(), glow_ds.unwrap()))
-            } else { None },
+            glow_tex: Some((glow_img, glow_mem, glow_view, glow_sampler, glow_ds)),
             glow_debug_done: false,
             heat_state: Vec::new(),
         }
@@ -950,7 +948,11 @@ impl VulkanContext {
 
     pub fn set_camera(&mut self, eye: Vec3, target: Vec3) { self.eye = eye; self.target = target; }
     pub fn set_wireframe(&mut self, on: bool) { self.wireframe = on; }
-    pub fn set_thermal(&mut self, on: bool) { self.thermal_mode = on; }
+    pub fn set_thermal(&mut self, on: bool) {
+        self.thermal_mode = on;
+        self.heat_state.clear();
+        self.glow_debug_done = false;
+    }
 
     pub fn set_background(&mut self, color: crate::types::Color) {
         self.background = [color.r, color.g, color.b];
