@@ -135,3 +135,9 @@
 - Изменён `README.md`: указаны отдельные архивы Windows и Linux и запуск из каталога с `assets/` и `shaders/`. В `.gitignore` добавлен `/dist/` для локальных сборочных архивов.
 - Собраны оптимизированные бинарники `x86_64-unknown-linux-gnu` и `x86_64-pc-windows-gnullvm`. В архивы включены бинарник, `assets/`, скомпилированные `shaders/*.spv`, `README.md`, `LICENSE`, `docs/`; в Windows-архив также включена требуемая `libunwind.dll`.
 - Проверка: `cargo test --locked --offline --quiet` — 17 тестов прошли; оба архива прошли `unzip -t`. Linux-бинарник и Windows-бинарник через Wine загрузили 26 объектов и 6 биндов, создали окно и Vulkan; оба пробных запуска остановлены по таймауту. `git diff --check` — без ошибок.
+
+### 6 декабря 2026 — публикация McKinley Preview 1
+
+- Исходники релиза зафиксированы коммитом `c58969a` в `main`; тег `v0.1.0-mckinley-preview.1` указывает на этот коммит.
+- Предварительный релиз опубликован: https://github.com/halva89/main-frame-graphics/releases/tag/v0.1.0-mckinley-preview.1 . GitHub показывает оба архива и `SHA256SUMS`.
+- SHA-256 Linux ZIP: `c917f4f3224070f8cd0ca18c541adb3171fdd401a6bfc680eacbce63501fc230`; Windows ZIP: `2fd28314c94ccce1e93b9932dbb98a9f621558d021b5246aca1c865724bf6347`.
