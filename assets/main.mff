@@ -10,6 +10,7 @@
 #   3) Shadow test (tall pillars cast long shadows on the light floor)
 #   4) Physics test (bouncing spheres, cube stack, static wall)
 #   5) Animation test + obj (animate mesh) test
+#   6) Key bindings (render modes, camera and another falling object)
 # =============================================================================
 
 window 1600 900
@@ -250,3 +251,45 @@ color 0.9 0.9 0.9
 keyframe 2.0
 pos 6.0 2.5 -2.5
 color 0.9 0.9 0.9
+
+# =============================================================================
+# 6) BIND TEST
+# F2: wireframe; F3: thermal; F4/F5: dark/original background.
+# F6: enable/disable camera controls; SPACE: drop one more test sphere.
+# =============================================================================
+
+bind
+key F2
+wireframe toggle
+.bind
+
+bind
+key F3
+thermal toggle
+.bind
+
+bind
+key F4
+background 0.05 0.06 0.10
+.bind
+
+bind
+key F5
+background 0.16 0.16 0.22
+.bind
+
+bind
+key F6
+camera toggle
+.bind
+
+bind
+key SPACE
+# New physics sphere joins the bouncing-ball row.
+position 6.7 6 -4
+physics: m=1, f=0.65, p=0.5
+sphere
+0.45
+16
+0.95 0.35 0.85
+.bind

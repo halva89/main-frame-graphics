@@ -34,7 +34,7 @@ impl PhysicsWorld {
         // визуальный пол без physics-свойств, поэтому без этого тела падают вниз.
         let ground = RigidBodyBuilder::fixed().build();
         let gh = world.bodies.insert(ground);
-        let halfspace = ColliderBuilder::halfspace(-Vector::y_axis()).build();
+        let halfspace = ColliderBuilder::halfspace(Vector::y_axis()).build();
         world.colliders.insert_with_parent(halfspace, gh, &mut world.bodies);
         world
     }
@@ -90,4 +90,22 @@ impl PhysicsWorld {
 
 impl Default for PhysicsWorld {
     fn default() -> Self { Self::new() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn falling_body_stays_above_ground() {
+        let mut world = PhysicsWorld::new();
+        let body = world.add_body(vector![0.0, 6.0, 0.0], vector![0.45, 0.45, 0.45], 1.0, 0.65);
+
+        for _ in 0..600 {
+            world.step();
+        }
+
+        let height = world.get_body_pos(body).y;
+        assert!(height >= 0.4 && height < 1.0, "body fell through ground: y={height}");
+    }
 }

@@ -49,6 +49,8 @@ Beta — в честь гор. Все релизы можно посмотрет
 9. **Pre-Release: Kongur.** Заморозка API, решение багов, полная кроссплатформенность. [-] В БУДУЩЕМ
 10. **Release: Oxygen Everest.** Презентация, билдинг, система поддержки. [-] В БУДУЩЕМ
 
+[Официальный список запланированных аддонов](docs/addons.md) относится к RozaPeek; сейчас аддоны ещё не доступны.
+
 ---
 
 ### Системные требования (последняя версия)
@@ -76,9 +78,9 @@ Beta — в честь гор. Все релизы можно посмотрет
 
 ### Установка
 
-1. Установите из [релизов](https://github.com/halva89/main-frame-graphics/releases) последнюю подходящую версию.
-2. Распакуйте папку `release`.
-3. Откройте папку и запустите `main_frame.exe <сцена.mff>` (например, `main_frame.exe thermal.mff`).
+1. Скачайте из [релизов](https://github.com/halva89/main-frame-graphics/releases) архив для Windows или Linux.
+2. Распакуйте архив и откройте терминал в папке с `assets/` и `shaders/`.
+3. Windows: `main_frame.exe assets/main.mff`; Linux: `./main_frame assets/main.mff`. Без аргумента запускается та же сцена.
 
 *ИЛИ (из исходников):*
 
@@ -115,9 +117,30 @@ cargo run --release
 `glslangValidator` устанавливать не обязательно: `.spv`-шейдеры уже скомпилированы
 и лежат в `shaders/`, а `build.rs` пересобирает их только если утилита есть в PATH.
 
+### Бинды в `.mff`
+
+Блок `bind` выполняется при нажатии указанной клавиши. Имя клавиши пишется заглавными буквами; повторные события удерживаемой клавиши не запускают блок заново. В теле можно смешивать команды движка и обычные строки `.mff`, создающие объекты. Объекты добавляются в сцену при каждом новом нажатии.
+
+```text
+bind
+key F2
+wireframe toggle
+position 2 0 0
+cube
+1
+1 0 0
+.bind
+```
+
+Поддерживаются `A`–`Z`, `0`–`9`, `F1`–`F12`, `SPACE`, `ENTER`, `ESC`/`ESCAPE`, `TAB`, `BACKSPACE` и стрелки (`UP`, `DOWN`, `LEFT`, `RIGHT`). Команды: `wireframe`, `thermal`, `camera` со значением `on`, `off` или `toggle`; `background R G B` (также `bg`). Блоки перечитываются при hot reload сцены. В комплексной тестовой сцене `assets/main.mff` клавиши `F2`/`F3` переключают каркас и тепловизор, `F4`/`F5` меняют фон, `F6` переключает камеру, `SPACE` добавляет падающую сферу.
+
 ---
 
 ## EN
+
+### MFF key binds
+
+Use `bind`, `key F2`, body lines, and `.bind` as shown above. The key name must be uppercase. The body can combine engine commands (`wireframe`, `thermal`, `camera` with `on`/`off`/`toggle`, or `background R G B`) and ordinary MFF object declarations. Each new key press executes the body once; held-key repeat events are ignored. See `assets/bind_demo.mff`.
 
 ### main.frame (hereinafter MF) — a free open-source graphics engine written in `Rust` using `Vulkan`. ***COPYLEFT LICENSE***
 
@@ -154,6 +177,8 @@ after mountains. You can view all releases [here](https://github.com/halva89/Sno
 9. **Pre-Release: Kongur.** API freeze, bug fixing, full cross-platform support. [-] IN THE FUTURE
 10. **Release: Oxygen Everest.** Presentation, building, support system. [-] IN THE FUTURE
 
+The [official planned add-ons list](docs/addons.md) belongs to RozaPeek; these add-ons are not available yet.
+
 ---
 
 ### System requirements (latest version)
@@ -182,9 +207,9 @@ very light: typical scenes use ~100 MB RAM, the stress scene (1400 objects)
 ### Installation
 
 **Method 1 (binary):**
-1. Download the latest suitable version from [releases](https://github.com/halva89/Snow-Graphics-System/releases).
-2. Extract the `release` folder.
-3. Open the folder and run `main_frame.exe <scene.mff>` (e.g. `main_frame.exe thermal.mff`).
+1. Download the Windows or Linux archive from [releases](https://github.com/halva89/main-frame-graphics/releases).
+2. Extract it and open a terminal in the folder containing `assets/` and `shaders/`.
+3. Windows: `main_frame.exe assets/main.mff`; Linux: `./main_frame assets/main.mff`. Omitting the argument runs the same scene.
 
 **Method 2 (building from source):**
 1. Install the [Rust SDK](https://www.rust-lang.org/) and unpack the latest sources.

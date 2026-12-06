@@ -1,4 +1,5 @@
 /target
+/dist/
 /.gigatool
 
 # Windows-only бинарник компилятора шейдеров — на Linux/macOS не нужен

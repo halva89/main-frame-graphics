@@ -1,4 +1,5 @@
 use crate::types::Color;
+use super::bind::Bind;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RenderMode {
@@ -53,6 +54,7 @@ pub struct SceneSettings {
     pub texture: Option<String>,
     pub background: Color,
     pub thermal: bool,
+    pub binds: Vec<Bind>,
 }
 
 impl Default for SceneSettings {
@@ -72,6 +74,7 @@ impl Default for SceneSettings {
             texture: None,
             background: Color::new(0.63, 0.91, 1.0),
             thermal: false,
+            binds: Vec::new(),
         }
     }
 }
@@ -249,7 +252,7 @@ if line.starts_with("decorated") {
             continue;
         }
 
-        if line == "triangle" || line == "square" || line == "circle" || line == "cube" || line == "sphere" || line == "mesh" || line.starts_with("mesh ") || line.starts_with("position") || line.starts_with("rotation") || line.starts_with("scale") || line.starts_with("physics") || line.starts_with("temp") || line.starts_with("animate") {
+        if line == "bind" || line == "triangle" || line == "square" || line == "circle" || line == "cube" || line == "sphere" || line == "mesh" || line.starts_with("mesh ") || line.starts_with("position") || line.starts_with("rotation") || line.starts_with("scale") || line.starts_with("physics") || line.starts_with("temp") || line.starts_with("animate") {
             println!("[SettingsParser] Found shape, stopping settings parse");
             break;
         }

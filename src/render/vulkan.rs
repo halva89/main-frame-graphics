@@ -997,7 +997,7 @@ impl VulkanContext {
         if verts.is_empty() || idxs.is_empty() { return; }
         let vsz = (verts.len() * 4) as u64; let isz = (idxs.len() * 4) as u64;
         if vsz != self.current_edge_buffer_size {
-            if self.current_edge_buffer_size > 0 { unsafe { self.device.destroy_buffer(self.edge_vertex_buffer, None); self.device.free_memory(self.edge_vertex_buffer_memory, None); } }
+            unsafe { self.device.destroy_buffer(self.edge_vertex_buffer, None); self.device.free_memory(self.edge_vertex_buffer_memory, None); }
             let (vb, vm, vc) = Self::create_vb(&self.device, &self.instance, self.physical_device, verts);
             self.edge_vertex_buffer = vb; self.edge_vertex_buffer_memory = vm; self.edge_vertex_count = vc; self.current_edge_buffer_size = vsz;
         } else {
@@ -1005,7 +1005,7 @@ impl VulkanContext {
             self.update_buf(self.edge_vertex_buffer, self.edge_vertex_buffer_memory, vert_bytes);
         }
         if isz != self.current_edge_index_buffer_size {
-            if self.current_edge_index_buffer_size > 0 { unsafe { self.device.destroy_buffer(self.edge_index_buffer, None); self.device.free_memory(self.edge_index_buffer_memory, None); } }
+            unsafe { self.device.destroy_buffer(self.edge_index_buffer, None); self.device.free_memory(self.edge_index_buffer_memory, None); }
             let (ib, im, ic) = Self::create_ib(&self.device, &self.instance, self.physical_device, idxs);
             self.edge_index_buffer = ib; self.edge_index_buffer_memory = im; self.edge_index_count = ic; self.current_edge_index_buffer_size = isz;
         } else {
@@ -1344,6 +1344,9 @@ let mut cx = vec![0.0f32; n]; let mut cy = vec![0.0f32; n]; let mut cz = vec![0.
         self.update_ubo(self.uniform_buffer_ov, self.uniform_buffer_ov_memory, &self.uniforms_ov);
 
         self.rebuild_bufs(&all_v, &all_i);
+        if self.wireframe && edge_ic > 0 {
+            self.rebuild_edge_bufs(&edge_v, &edge_i);
+        }
 
         // Record command buffer for this image
         let cmd = self.command_buffers[image_index as usize];

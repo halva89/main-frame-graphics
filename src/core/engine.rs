@@ -6,12 +6,55 @@ use crate::animation::Animator;
 use crate::math::Vec3;
 use crate::physics::PhysicsWorld;
 use rapier3d::prelude::RigidBodyHandle;
-use winit::keyboard::KeyCode;
+use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::application::ApplicationHandler;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::event::{WindowEvent, ElementState, MouseButton};
+use winit::event::{WindowEvent, ElementState, KeyEvent, MouseButton};
 use rapier3d::na::vector;
 use std::time::{SystemTime, Duration};
+use crate::types::Color;
+
+enum BindValue { On, Off, Toggle }
+
+impl BindValue {
+    fn apply(self, current: bool) -> bool {
+        match self { Self::On => true, Self::Off => false, Self::Toggle => !current }
+    }
+}
+
+enum BindCommand {
+    Wireframe(BindValue),
+    Thermal(BindValue),
+    Camera(BindValue),
+    Background(Color),
+}
+
+fn parse_bind_command(line: &str) -> Result<Option<BindCommand>, String> {
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    let Some(name) = parts.first().copied() else { return Ok(None); };
+    if matches!(name, "wireframe" | "thermal" | "camera") {
+        let value = match parts.as_slice() {
+            [_, "on" | "true" | "1"] => BindValue::On,
+            [_, "off" | "false" | "0"] => BindValue::Off,
+            [_, "toggle"] => BindValue::Toggle,
+            _ => return Err(format!("expected '{} on|off|toggle'", name)),
+        };
+        return Ok(Some(match name {
+            "wireframe" => BindCommand::Wireframe(value),
+            "thermal" => BindCommand::Thermal(value),
+            _ => BindCommand::Camera(value),
+        }));
+    }
+    if name == "background" || name == "bg" {
+        if let [_, r, g, b] = parts.as_slice() {
+            if let (Ok(r), Ok(g), Ok(b)) = (r.parse(), g.parse(), b.parse()) {
+                return Ok(Some(BindCommand::Background(Color::new(r, g, b))));
+            }
+        }
+        return Err("expected 'background R G B'".to_string());
+    }
+    Ok(None)
+}
 
 pub struct Engine {
     settings: SceneSettings,
@@ -155,6 +198,7 @@ impl Engine {
     }
 
     pub fn add_objects(&mut self, objects: Vec<SceneObject>) {
+        let first_new = self.scene.len();
         for obj in objects.into_iter() {
             if let SceneObject::Animated(anim, _) = &obj {
                 self.animator.add_animation(&anim.name, anim.keyframes.clone());
@@ -163,7 +207,7 @@ impl Engine {
         }
 
         if let Some(physics) = self.physics.as_mut() {
-            for obj in self.scene.get_objects_mut() {
+            for obj in self.scene.get_objects_mut().iter_mut().skip(first_new) {
                 if let Some(props) = obj.physics.as_ref() {
                     let (px, py, pz) = obj.transform.position;
                     let (sx, sy, sz) = obj.transform.scale;
@@ -181,6 +225,53 @@ impl Engine {
                     obj.physics_handle = Some(h);
                 }
             }
+        }
+    }
+
+    fn add_bind_scene(&mut self, source: &str) {
+        if source.trim().is_empty() { return; }
+        let (_, objects) = scene_parser::parse_scene_text(source);
+        self.add_objects(objects);
+    }
+
+    fn apply_bind_command(&mut self, command: BindCommand) {
+        match command {
+            BindCommand::Wireframe(value) => {
+                self.settings.wireframe = value.apply(self.settings.wireframe);
+                if let Some(renderer) = self.renderer.as_mut() { renderer.set_wireframe(self.settings.wireframe); }
+            }
+            BindCommand::Thermal(value) => {
+                self.settings.thermal = value.apply(self.settings.thermal);
+                if let Some(renderer) = self.renderer.as_mut() { renderer.set_thermal(self.settings.thermal); }
+            }
+            BindCommand::Camera(value) => {
+                self.camera_active = value.apply(self.camera_active);
+                self.settings.camera_enabled = self.camera_active;
+            }
+            BindCommand::Background(color) => {
+                self.settings.background = color;
+                if let Some(renderer) = self.renderer.as_mut() { renderer.set_background(color); }
+            }
+        }
+    }
+
+    fn execute_binds(&mut self, key: KeyCode) {
+        let bodies: Vec<String> = self.settings.binds.iter()
+            .filter(|bind| bind.key == key).map(|bind| bind.body.clone()).collect();
+        for body in bodies {
+            let mut scene_source = String::new();
+            for line in body.lines() {
+                match parse_bind_command(line.trim()) {
+                    Ok(Some(command)) => {
+                        self.add_bind_scene(&scene_source);
+                        scene_source.clear();
+                        self.apply_bind_command(command);
+                    }
+                    Ok(None) => { scene_source.push_str(line); scene_source.push('\n'); }
+                    Err(message) => eprintln!("[Bind] {}: {}", message, line.trim()),
+                }
+            }
+            self.add_bind_scene(&scene_source);
         }
     }
 
@@ -288,12 +379,14 @@ impl ApplicationHandler for Engine {
 
         let mut window = CustomWindow::new(&self.settings);
         window.init_window(elwt);
-        let renderer = Renderer::new(
+        let mut renderer = Renderer::new(
             &window,
             self.settings.render_mode == RenderMode::Heavy,
             self.settings.aa_type,
             self.settings.thermal,
         );
+        renderer.set_background(self.settings.background);
+        renderer.set_wireframe(self.settings.wireframe);
 
         println!("[Engine] Window + Vulkan ready");
         self.window = Some(window);
@@ -339,6 +432,12 @@ impl ApplicationHandler for Engine {
                 if let Some(window) = self.window.as_mut() {
                     window.handle_event(&event);
                 }
+                if let WindowEvent::KeyboardInput { event: KeyEvent {
+                    physical_key: PhysicalKey::Code(key), state: ElementState::Pressed,
+                    repeat: false, ..
+                }, .. } = event {
+                    self.execute_binds(key);
+                }
             }
         }
     }
@@ -352,5 +451,39 @@ impl ApplicationHandler for Engine {
                 raw.request_redraw();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bind_runs_commands_and_adds_objects_once_per_dispatch() {
+        let source = "bind\nkey F2\nwireframe toggle\nthermal on\nbackground 0.1 0.2 0.3\nposition 2 3 4\ncube\n1\n1 0 0\n.bind\n";
+        let (settings, objects) = scene_parser::parse_scene_text(source);
+        let mut engine = Engine::new(settings);
+        engine.add_objects(objects);
+        assert_eq!(engine.scene.len(), 0);
+        engine.execute_binds(KeyCode::F2);
+        assert!(engine.settings.wireframe);
+        assert!(engine.settings.thermal);
+        assert_eq!(engine.settings.background, Color::new(0.1, 0.2, 0.3));
+        assert_eq!(engine.scene.len(), 1);
+        assert_eq!(engine.scene.get_objects()[0].transform.position, (2.0, 3.0, 4.0));
+        engine.execute_binds(KeyCode::F2);
+        assert!(!engine.settings.wireframe);
+        assert_eq!(engine.scene.len(), 2);
+    }
+
+    #[test]
+    fn adding_bind_objects_does_not_duplicate_existing_physics_bodies() {
+        let source = "physics: m=1\ncube\n1\n1 1 1\nbind\nkey F3\nphysics: m=1\ncube\n1\n0 1 0\n.bind\n";
+        let (settings, objects) = scene_parser::parse_scene_text(source);
+        let mut engine = Engine::new(settings);
+        engine.add_objects(objects);
+        let initial_count = engine.physics.as_ref().unwrap().bodies.len();
+        engine.execute_binds(KeyCode::F3);
+        assert_eq!(engine.physics.as_ref().unwrap().bodies.len(), initial_count + 1);
     }
 }

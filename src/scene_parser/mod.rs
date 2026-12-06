@@ -2,10 +2,12 @@ pub mod scene_settings;
 pub mod static_objects;
 pub mod animated_objects;
 pub mod mesh_loader;
+pub mod bind;
 
 pub use scene_settings::{SceneSettings, RenderMode, AaType};
 pub use static_objects::parse_static;
 pub use animated_objects::parse_animated;
+pub use bind::Bind;
 
 use crate::render::mesh::Mesh;
 use crate::animation::AnimatedMesh;
@@ -27,11 +29,16 @@ pub fn load_scene(path: &str) -> (SceneSettings, Vec<SceneObject>) {
     let content = fs::read_to_string(path)
         .unwrap_or_else(|_| panic!("Scene file not found: {}", path));
 
+    parse_scene_text(&content)
+}
+
+pub fn parse_scene_text(content: &str) -> (SceneSettings, Vec<SceneObject>) {
     let lines: Vec<&str> = content.lines().collect();
     println!("[Parser] Read {} lines", lines.len());
 
     let mut settings = SceneSettings::default();
     let mut objects = Vec::new();
+    let mut binds = Vec::new();
     let mut i = 0;
     let mut pending_pos: Option<Vec3> = None;
     let mut pending_rot: Option<Vec3> = None;
@@ -45,6 +52,13 @@ pub fn load_scene(path: &str) -> (SceneSettings, Vec<SceneObject>) {
 
         if line.is_empty() || line.starts_with('#') {
             i += 1;
+            continue;
+        }
+
+        if line == "bind" {
+            if let Some(bind) = bind::parse_bind(&lines, &mut i) {
+                binds.push(bind);
+            }
             continue;
         }
 
@@ -213,7 +227,8 @@ pub fn load_scene(path: &str) -> (SceneSettings, Vec<SceneObject>) {
         i += 1;
     }
 
-    println!("[Parser] Loaded {} objects", objects.len());
+    settings.binds = binds;
+    println!("[Parser] Loaded {} objects, {} binds", objects.len(), settings.binds.len());
     (settings, objects)
 }
 
@@ -256,6 +271,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bind_body_is_deferred_and_following_scene_is_parsed() {
+        let source = "window 640 480\nbind\nkey F2\nwireframe toggle\nposition 2 0 0\ncube\n1\n1 0 0\n.bind\nsphere\n0.5\n8\n0 1 0\n";
+        let (settings, objects) = parse_scene_text(source);
+        assert_eq!((settings.width, settings.height), (640, 480));
+        assert_eq!(settings.binds.len(), 1);
+        assert_eq!(settings.binds[0].key, winit::keyboard::KeyCode::F2);
+        assert_eq!(objects.len(), 1);
+        assert!(matches!(objects[0], SceneObject::Static(_, _, _, _, _, _)));
+    }
+
+    #[test]
     fn static_obj_and_temperature_survive_settings_parse() {
         let scene = std::env::temp_dir().join(format!("main_frame_parser_{}.mff", std::process::id()));
         let obj = format!("{}/assets/cube.obj", env!("CARGO_MANIFEST_DIR"));
@@ -280,5 +306,19 @@ mod tests {
             _ => None,
         }).collect();
         assert_eq!(temps, vec![0.0, -30.0, 0.0, 40.0, 300.0, 800.0, 2000.0, 15.0, 60.0, 1200.0, 3500.0]);
+    }
+
+    #[test]
+    fn main_scene_combines_render_physics_animation_and_binds() {
+        let scene = format!("{}/assets/main.mff", env!("CARGO_MANIFEST_DIR"));
+        let (settings, objects) = load_scene(&scene);
+        assert!(objects.len() >= 20, "main scene has only {} objects", objects.len());
+        assert_eq!(settings.binds.len(), 6);
+        assert!(settings.binds.iter().any(|bind| bind.key == winit::keyboard::KeyCode::Space));
+        assert!(settings.binds.iter().any(|bind| bind.key == winit::keyboard::KeyCode::F6));
+        assert!(objects.iter().any(|object| matches!(object, SceneObject::Animated(_, _))));
+        assert!(objects.iter().any(|object| matches!(object, SceneObject::Static(mesh, _, _, _, _, _) if mesh.texture.is_some())));
+        assert!(objects.iter().any(|object| matches!(object, SceneObject::Static(_, _, _, _, Some(_), _))));
+        assert!(mesh_loader::load_obj(&format!("{}/assets/cube.obj", env!("CARGO_MANIFEST_DIR"))).is_some());
     }
 }

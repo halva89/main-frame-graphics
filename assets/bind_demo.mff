@@ -1,0 +1,27 @@
+# Run with: cargo run -- assets/bind_demo.mff
+window 800 600
+title "main.frame - Bind Demo"
+camera true
+
+position 0 0 0
+cube
+1
+0.5 0.5 0.5
+
+bind
+key F2
+wireframe toggle
+.bind
+
+bind
+key F3
+thermal toggle
+.bind
+
+bind
+key SPACE
+position 2 0 0
+cube
+1
+1 0 0
+.bind

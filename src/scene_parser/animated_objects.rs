@@ -12,7 +12,7 @@ static ANIM_COUNTER: AtomicU64 = AtomicU64::new(0);
 fn is_next_object(line: &str) -> bool {
     matches!(line.split_whitespace().next(), Some(
         "animate" | "triangle" | "square" | "circle" | "cube" | "sphere" | "mesh" |
-        "position" | "rotation" | "scale" | "physics" | "temp" | "window" | "title"
+        "position" | "rotation" | "scale" | "physics" | "temp" | "window" | "title" | "bind"
     ))
 }
 
