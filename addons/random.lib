@@ -1,0 +1,3 @@
+# Official main.frame addon manifest. Functions are implemented by the engine.
+addon random
+functions randnum choice

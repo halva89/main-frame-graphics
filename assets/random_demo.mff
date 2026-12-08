@@ -1,0 +1,26 @@
+# Official random addon example. Reload or press SPACE for a new roll.
+window 960 600
+title "Random addon demo"
+camera true
+camera_pos 7 6 10
+camera_target 0 1 0
+background 0.12 0.14 0.20
+
+use random.lib
+use random_fragment.mff
+
+pos randnum(-4, 4) 1 choice(-2, 2)
+sphere
+0.5
+16
+choice(0.2, 0.8) 0.6 0.9
+
+bind
+key SPACE
+pos randnum(-4, 4) 4 randnum(-3, 3)
+physics: m=1, f=0.5, p=0.5
+sphere
+0.45
+16
+0.8 0.4 0.9
+.bind

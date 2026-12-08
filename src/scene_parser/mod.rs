@@ -3,6 +3,7 @@ pub mod static_objects;
 pub mod animated_objects;
 pub mod mesh_loader;
 pub mod bind;
+mod addons;
 
 pub use scene_settings::{SceneSettings, RenderMode, AaType};
 pub use static_objects::parse_static;
@@ -16,6 +17,7 @@ use crate::math::Vec3;
 use crate::physics::PhysicsProps;
 use crate::render::mesh::TextureMode;
 use std::fs;
+use std::path::Path;
 use crate::scene_parser::mesh_loader::load_obj;
 
 pub enum SceneObject {
@@ -29,10 +31,20 @@ pub fn load_scene(path: &str) -> (SceneSettings, Vec<SceneObject>) {
     let content = fs::read_to_string(path)
         .unwrap_or_else(|_| panic!("Scene file not found: {}", path));
 
-    parse_scene_text(&content)
+    parse_scene_text_with_context(&content, Path::new(path).parent().unwrap_or(Path::new(".")), false, Some(Path::new(path)))
 }
 
 pub fn parse_scene_text(content: &str) -> (SceneSettings, Vec<SceneObject>) {
+    parse_scene_text_with_context(content, Path::new("."), false, None)
+}
+
+pub fn parse_scene_text_with_context(content: &str, base_dir: &Path, random_enabled: bool, source_path: Option<&Path>) -> (SceneSettings, Vec<SceneObject>) {
+    let (prepared, random_enabled) = addons::prepare(content, base_dir, random_enabled, source_path)
+        .unwrap_or_else(|error| panic!("MFF addon error: {error}"));
+    parse_prepared_scene(&prepared, random_enabled)
+}
+
+fn parse_prepared_scene(content: &str, random_enabled: bool) -> (SceneSettings, Vec<SceneObject>) {
     let lines: Vec<&str> = content.lines().collect();
     println!("[Parser] Read {} lines", lines.len());
 
@@ -74,7 +86,7 @@ pub fn parse_scene_text(content: &str) -> (SceneSettings, Vec<SceneObject>) {
             continue;
         }
 
-        if line.starts_with("position") {
+        if line.starts_with("position ") || line.starts_with("pos ") {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() >= 4 {
                 let x = parts[1].parse().unwrap_or(0.0);
@@ -228,6 +240,7 @@ pub fn parse_scene_text(content: &str) -> (SceneSettings, Vec<SceneObject>) {
     }
 
     settings.binds = binds;
+    settings.random_enabled = random_enabled;
     println!("[Parser] Loaded {} objects, {} binds", objects.len(), settings.binds.len());
     (settings, objects)
 }
@@ -320,5 +333,18 @@ mod tests {
         assert!(objects.iter().any(|object| matches!(object, SceneObject::Static(mesh, _, _, _, _, _) if mesh.texture.is_some())));
         assert!(objects.iter().any(|object| matches!(object, SceneObject::Static(_, _, _, _, Some(_), _))));
         assert!(mesh_loader::load_obj(&format!("{}/assets/cube.obj", env!("CARGO_MANIFEST_DIR"))).is_some());
+    }
+
+    #[test]
+    fn random_demo_imports_fragment_and_keeps_bind_deferred() {
+        let scene = format!("{}/assets/random_demo.mff", env!("CARGO_MANIFEST_DIR"));
+        let (settings, objects) = load_scene(&scene);
+        assert!(settings.random_enabled);
+        assert_eq!(objects.len(), 2);
+        assert_eq!(settings.binds.len(), 1);
+        assert!(settings.binds[0].body.contains("randnum("));
+        let SceneObject::Static(_, position, _, _, _, _) = &objects[1] else { panic!("expected sphere") };
+        assert!((-4.0..=4.0).contains(&position.x));
+        assert!(position.z == -2.0 || position.z == 2.0);
     }
 }

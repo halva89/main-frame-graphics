@@ -228,9 +228,11 @@ impl Engine {
         }
     }
 
-    fn add_bind_scene(&mut self, source: &str) {
+    fn add_bind_scene(&mut self, source: &str, random_enabled: &mut bool) {
         if source.trim().is_empty() { return; }
-        let (_, objects) = scene_parser::parse_scene_text(source);
+        let base_dir = std::path::Path::new(&self.scene_path).parent().unwrap_or(std::path::Path::new("."));
+        let (settings, objects) = scene_parser::parse_scene_text_with_context(source, base_dir, *random_enabled, None);
+        *random_enabled = settings.random_enabled;
         self.add_objects(objects);
     }
 
@@ -259,11 +261,12 @@ impl Engine {
         let bodies: Vec<String> = self.settings.binds.iter()
             .filter(|bind| bind.key == key).map(|bind| bind.body.clone()).collect();
         for body in bodies {
+            let mut random_enabled = self.settings.random_enabled;
             let mut scene_source = String::new();
             for line in body.lines() {
                 match parse_bind_command(line.trim()) {
                     Ok(Some(command)) => {
-                        self.add_bind_scene(&scene_source);
+                        self.add_bind_scene(&scene_source, &mut random_enabled);
                         scene_source.clear();
                         self.apply_bind_command(command);
                     }
@@ -271,7 +274,7 @@ impl Engine {
                     Err(message) => eprintln!("[Bind] {}: {}", message, line.trim()),
                 }
             }
-            self.add_bind_scene(&scene_source);
+            self.add_bind_scene(&scene_source, &mut random_enabled);
         }
     }
 
@@ -485,5 +488,18 @@ mod tests {
         let initial_count = engine.physics.as_ref().unwrap().bodies.len();
         engine.execute_binds(KeyCode::F3);
         assert_eq!(engine.physics.as_ref().unwrap().bodies.len(), initial_count + 1);
+    }
+
+    #[test]
+    fn random_addon_is_available_in_bind_body() {
+        let source = "use random.lib\nbind\nkey SPACE\npos randnum(5, 10) 2 choice(-2, 2)\nsphere\n0.5\n16\n1 0 0\n.bind\n";
+        let (settings, objects) = scene_parser::parse_scene_text(source);
+        let mut engine = Engine::new(settings);
+        engine.add_objects(objects);
+        engine.execute_binds(KeyCode::Space);
+        assert_eq!(engine.scene.len(), 1);
+        let position = engine.scene.get_objects()[0].transform.position;
+        assert!((5.0..=10.0).contains(&position.0));
+        assert!(position.2 == -2.0 || position.2 == 2.0);
     }
 }

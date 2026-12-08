@@ -16,6 +16,7 @@ rapier3d = "0.18.0"
 nalgebra = "0.32"
 
 image = "0.25"
+rand = "0.9"
 
 [[bin]]
 name = "main_frame"

@@ -141,3 +141,12 @@
 - Исходники релиза зафиксированы коммитом `c58969a` в `main`; тег `v0.1.0-mckinley-preview.1` указывает на этот коммит.
 - Предварительный релиз опубликован: https://github.com/halva89/main-frame-graphics/releases/tag/v0.1.0-mckinley-preview.1 . GitHub показывает оба архива и `SHA256SUMS`.
 - SHA-256 Linux ZIP: `c917f4f3224070f8cd0ca18c541adb3171fdd401a6bfc680eacbce63501fc230`; Windows ZIP: `2fd28314c94ccce1e93b9932dbb98a9f621558d021b5246aca1c865724bf6347`.
+
+### 8 декабря 2026 — первый официальный аддон Random
+
+- Пользователь добавил исходный список `.data-pr/lists/addons-list.md`; он сохранён как спецификация. Реализован описанный в нём `use random.lib`: встроенные функции `randnum(min, max)` и `choice(E1, ..., En)`, манифест `addons/random.lib`, а также `use filename.mff` для относительного импорта фрагментов сцены с защитой от циклов.
+- Поддержан псевдоним `pos` для статических объектов. Выражения в `bind` вычисляются при нажатии, поэтому новое нажатие получает новые случайные значения. Добавлены `assets/random_demo.mff` и импортируемый `assets/random_fragment.mff`.
+- `docs/addons.md` и `README.md` обновлены: Random отмечен доступным в McKinley Preview 2, остальные аддоны остаются планом RozaPeek. Изменены `Cargo.toml`, `Cargo.lock`, `src/scene_parser/addons.rs`, `mod.rs`, `scene_settings.rs`, `src/core/engine.rs`.
+- Проверка до сборки: `cargo test --locked --quiet` — 22 теста прошли, включая диапазоны случайных значений, выбор, относительный импорт, защиту от циклов и выполнение в бинде.
+- McKinley Preview 2 собран для `x86_64-unknown-linux-gnu` и `x86_64-pc-windows-gnullvm`. Платформенные ZIP включают `addons/random.lib`; отдельный ZIP аддона включает манифест, пример и документацию. Все три ZIP прошли `unzip -t`.
+- Пакетный запуск `assets/random_demo.mff` на Linux и через Wine загрузил 2 объекта, 1 бинд и создал Vulkan-окно; оба процесса остановлены по таймауту. SHA-256: addon `2499254eade61d20e6b23ee05be915942fa41fae9793cbb6444b3c5cfd4375be`, Linux `f3883e5498c7dfea1dc9ed815f2b0b01dc76ad4513b160ad435ce15837bac9c2`, Windows `71249162f2873eaec10f186868af83aff0b014928dcb803faafea443a4621494`.

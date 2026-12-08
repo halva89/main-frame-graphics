@@ -49,7 +49,7 @@ Beta — в честь гор. Все релизы можно посмотрет
 9. **Pre-Release: Kongur.** Заморозка API, решение багов, полная кроссплатформенность. [-] В БУДУЩЕМ
 10. **Release: Oxygen Everest.** Презентация, билдинг, система поддержки. [-] В БУДУЩЕМ
 
-[Официальный список запланированных аддонов](docs/addons.md) относится к RozaPeek; сейчас аддоны ещё не доступны.
+[Официальный список аддонов](docs/addons.md): `random` доступен в McKinley Preview 2, остальные запланированы для RozaPeek.
 
 ---
 
@@ -134,6 +134,10 @@ cube
 
 Поддерживаются `A`–`Z`, `0`–`9`, `F1`–`F12`, `SPACE`, `ENTER`, `ESC`/`ESCAPE`, `TAB`, `BACKSPACE` и стрелки (`UP`, `DOWN`, `LEFT`, `RIGHT`). Команды: `wireframe`, `thermal`, `camera` со значением `on`, `off` или `toggle`; `background R G B` (также `bg`). Блоки перечитываются при hot reload сцены. В комплексной тестовой сцене `assets/main.mff` клавиши `F2`/`F3` переключают каркас и тепловизор, `F4`/`F5` меняют фон, `F6` переключает камеру, `SPACE` добавляет падающую сферу.
 
+### Аддон Random
+
+`use random.lib` включает `randnum(min, max)` и `choice(E1, ..., En)` в `.mff`. Файл `addons/random.lib` уже включён в архивы релиза. `use filename.mff` импортирует фрагмент сцены из каталога текущего файла. Пример с импортом и повторным броском случайных значений по `SPACE`: `assets/random_demo.mff`.
+
 ---
 
 ## EN
@@ -177,7 +181,7 @@ after mountains. You can view all releases [here](https://github.com/halva89/Sno
 9. **Pre-Release: Kongur.** API freeze, bug fixing, full cross-platform support. [-] IN THE FUTURE
 10. **Release: Oxygen Everest.** Presentation, building, support system. [-] IN THE FUTURE
 
-The [official planned add-ons list](docs/addons.md) belongs to RozaPeek; these add-ons are not available yet.
+The [official add-ons list](docs/addons.md) includes Random in McKinley Preview 2; the other add-ons are planned for RozaPeek.
 
 ---
 

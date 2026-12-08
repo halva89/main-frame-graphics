@@ -1047,6 +1047,7 @@ dependencies = [
  "image",
  "log",
  "nalgebra",
+ "rand",
  "rapier3d",
  "raw-window-handle",
  "rayon",
