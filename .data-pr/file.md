@@ -150,3 +150,9 @@
 - Проверка до сборки: `cargo test --locked --quiet` — 22 теста прошли, включая диапазоны случайных значений, выбор, относительный импорт, защиту от циклов и выполнение в бинде.
 - McKinley Preview 2 собран для `x86_64-unknown-linux-gnu` и `x86_64-pc-windows-gnullvm`. Платформенные ZIP включают `addons/random.lib`; отдельный ZIP аддона включает манифест, пример и документацию. Все три ZIP прошли `unzip -t`.
 - Пакетный запуск `assets/random_demo.mff` на Linux и через Wine загрузил 2 объекта, 1 бинд и создал Vulkan-окно; оба процесса остановлены по таймауту. SHA-256: addon `2499254eade61d20e6b23ee05be915942fa41fae9793cbb6444b3c5cfd4375be`, Linux `f3883e5498c7dfea1dc9ed815f2b0b01dc76ad4513b160ad435ce15837bac9c2`, Windows `71249162f2873eaec10f186868af83aff0b014928dcb803faafea443a4621494`.
+
+### 8 декабря 2026 — публикация McKinley Preview 2
+
+- Код аддона Random и импорт `.mff` зафиксированы коммитом `0c28ec6`; тег `v0.1.0-mckinley-preview.2` указывает на него.
+- Предварительный релиз опубликован: https://github.com/halva89/main-frame-graphics/releases/tag/v0.1.0-mckinley-preview.2 . В нём два платформенных архива, отдельный ZIP аддона Random и `SHA256SUMS-preview2`.
+- Все три архива скачаны с GitHub обратно и прошли `sha256sum -c SHA256SUMS-preview2`.
