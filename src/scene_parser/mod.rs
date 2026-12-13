@@ -327,7 +327,10 @@ mod tests {
         let (settings, objects) = load_scene(&scene);
         assert!(objects.len() >= 20, "main scene has only {} objects", objects.len());
         assert_eq!(settings.binds.len(), 6);
+        assert!(settings.random_enabled);
         assert!(settings.binds.iter().any(|bind| bind.key == winit::keyboard::KeyCode::Space));
+        let spawn = settings.binds.iter().find(|bind| bind.key == winit::keyboard::KeyCode::Space).unwrap();
+        assert!(spawn.body.contains("position randnum(-9, 9) 6 randnum(-7, 7)"));
         assert!(settings.binds.iter().any(|bind| bind.key == winit::keyboard::KeyCode::F6));
         assert!(objects.iter().any(|object| matches!(object, SceneObject::Animated(_, _))));
         assert!(objects.iter().any(|object| matches!(object, SceneObject::Static(mesh, _, _, _, _, _) if mesh.texture.is_some())));

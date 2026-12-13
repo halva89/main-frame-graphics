@@ -502,4 +502,20 @@ mod tests {
         assert!((5.0..=10.0).contains(&position.0));
         assert!(position.2 == -2.0 || position.2 == 2.0);
     }
+
+    #[test]
+    fn showcase_space_spawns_sphere_within_floor() {
+        let scene = format!("{}/assets/main.mff", env!("CARGO_MANIFEST_DIR"));
+        let (settings, objects) = scene_parser::load_scene(&scene);
+        let mut engine = Engine::new_with_path(settings, scene);
+        engine.add_objects(objects);
+        let initial_count = engine.scene.len();
+        engine.execute_binds(KeyCode::Space);
+        assert_eq!(engine.scene.len(), initial_count + 1);
+        let position = engine.scene.get_objects()[initial_count].transform.position;
+        assert!((-9.0..=9.0).contains(&position.0));
+        assert_eq!(position.1, 6.0);
+        assert!((-7.0..=7.0).contains(&position.2));
+        assert!(engine.scene.get_objects()[initial_count].physics_handle.is_some());
+    }
 }

@@ -23,6 +23,8 @@ wireframe true
 render_mode light
 aa-type msaa4w
 
+use random.lib
+
 # ===== Floor (light colour so shadows read clearly) =====
 position 0 -0.1 0
 scale 22 0.2 18
@@ -255,7 +257,7 @@ color 0.9 0.9 0.9
 # =============================================================================
 # 6) BIND TEST
 # F2: wireframe; F3: thermal; F4/F5: dark/original background.
-# F6: enable/disable camera controls; SPACE: drop one more test sphere.
+# F6: enable/disable camera controls; SPACE: drop a sphere at a random floor position.
 # =============================================================================
 
 bind
@@ -285,8 +287,8 @@ camera toggle
 
 bind
 key SPACE
-# New physics sphere joins the bouncing-ball row.
-position 6.7 6 -4
+# Spawn above a random point inside the visible floor.
+position randnum(-9, 9) 6 randnum(-7, 7)
 physics: m=1, f=0.65, p=0.5
 sphere
 0.45
